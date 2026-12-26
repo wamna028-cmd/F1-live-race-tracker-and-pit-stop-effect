@@ -67,7 +67,7 @@ def test_dedupe_last_wins():
 
 
 def test_sample_csv_is_cleaned_as_documented():
-    with open(ROOT / "data" / "inbox" / "sample_laps.csv", newline="") as fh:
+    with open(ROOT / "data" / "sample" / "sample_laps.csv", newline="") as fh:
         rows = list(csv.DictReader(fh))
     assert len(rows) == 32
     res = T.clean_lap_rows(rows)
