@@ -1,0 +1,26 @@
+groups:
+  - name: pitwall-pipeline
+    rules:
+      - alert: NoWorkersUp
+        expr: (count(up{job="workers"} == 1) or vector(0)) < 1
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No PitWall worker is up"
+      - alert: QueueBacklog
+        expr: sum(rabbitmq_queue_messages_ready) + sum(rabbitmq_queue_messages_unacked) > 100
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 100 batches waiting/in flight for over 2 minutes"
+      - alert: DeadLetterIncreasing
+        expr: sum(increase(dead_letter_total[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Batches are being dead-lettered"
+      - alert: IngestorStale
+        expr: time() - max(last_success_timestamp{job="ingestor"}) > 900
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Ingestor has not completed a successful run for 15 minutes"

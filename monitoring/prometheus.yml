@@ -1,0 +1,26 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  # Every worker replica is discovered through Docker DNS (the A record of the service name returns all replica IPs),
+  # so `docker compose up --scale worker=N` is picked up automatically within refresh_interval.
+  - job_name: workers
+    dns_sd_configs:
+      - names: [worker]
+        type: A
+        port: 8000
+        refresh_interval: 15s
+
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ['rabbitmq:15692']
+
+  # honor_labels keeps job="ingestor" that the ingestor pushed
+  - job_name: pushgateway
+    honor_labels: true
+    static_configs:
+      - targets: ['pushgateway:9091']
