@@ -98,7 +98,7 @@ In addition the worker keeps a **sample of the raw rejected rows** (at most 20 p
 average positions gained, gained/lost counts, average pit-lane time and average lap-time change (after minus before; negative = faster). It also gives the
 net positions per driver. The dashboard shows it as the card *Pit strategy*.
 
-## Acceptance checklist (run once before the demo/submission)
+## Acceptance checklist 
 - [ ] `cp .env.example .env && docker compose up --build` starts without manual steps; every container is healthy (`docker compose ps`).
 - [ ] http://localhost:8080 shows the leaderboard and, after a few ticks (or with `INGEST_CRON=* * * * *`), lap chart, pit-stop effect and the *Pit strategy* card.
 - [ ] Grafana (:3000) loads *PitWall Pipeline Health* automatically; Prometheus (:9090/targets) shows workers, rabbitmq and pushgateway as UP.
