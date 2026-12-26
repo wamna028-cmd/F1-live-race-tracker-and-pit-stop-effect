@@ -1,0 +1,10 @@
+FROM python:3.12-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /repo
+RUN pip install --no-cache-dir pytest==8.3.2 pika==1.3.2 "psycopg[binary]==3.2.1" redis==5.0.8 prometheus-client==0.20.0
+COPY worker ./worker
+COPY ingestor ./ingestor
+COPY db ./db
+COPY data/inbox/sample_laps.csv ./data/inbox/sample_laps.csv
+COPY tests ./tests
+CMD ["pytest", "-v", "tests"]
