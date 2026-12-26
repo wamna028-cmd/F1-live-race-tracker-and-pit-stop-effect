@@ -105,7 +105,7 @@ net positions per driver. The dashboard shows it as the card *Pit strategy*.
 - [ ] `./scripts/demo_scaling.sh`: queue grows with 1 worker, drains faster with 4 (screenshot the Grafana queue-depth panel).
 - [ ] `./scripts/demo_kill_worker.sh`: fingerprint of the clean run equals the run with a killed worker (no lap data lost).
 - [ ] `burst.py --poison`: poison batch lands in `dead_letter_batches` after 3 failures; Grafana dead-letter counter goes up and the alert fires.
-- [ ] Drop `data/inbox/sample_laps.csv` again: rows are rejected (see `GET /api/rejected`), valid laps are upserted, re-running changes nothing (idempotent).
+- [ ] Drop `data/sample/sample_laps.csv` again: rows are rejected (see `GET /api/rejected`), valid laps are upserted, re-running changes nothing (idempotent).
 - [ ] `docker compose --profile test run --rm tests` is green.
 
 ## Differences from the proposal (on purpose)
