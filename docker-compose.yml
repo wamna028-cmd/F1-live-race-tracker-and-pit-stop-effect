@@ -1,0 +1,220 @@
+name: pitwall
+
+x-python-env: &python-env
+  POSTGRES_HOST: postgres
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  POSTGRES_DB: ${POSTGRES_DB}
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+  RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+  REDIS_URL: redis://redis:6379/0
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4.0-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    build: ./monitoring/rabbitmq
+    image: pitwall/rabbitmq:3.13.7
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    ports:
+      - "15672:15672"   # management UI
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  pushgateway:
+    image: prom/pushgateway:v1.9.0
+    restart: unless-stopped
+    ports:
+      - "9091:9091"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9091/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  ingestor:
+    build: ./ingestor
+    image: pitwall/ingestor:1.0
+    restart: unless-stopped
+    environment:
+      <<: *python-env
+      PUSHGATEWAY_URL: pushgateway:9091
+      INGEST_CRON: ${INGEST_CRON:-*/5 * * * *}
+      INGEST_INTERVAL_S: ${INGEST_INTERVAL_S:-0}
+      REPLAY_CACHE: ${REPLAY_CACHE:-true}
+      INGEST_RUN_ON_START: ${INGEST_RUN_ON_START:-true}
+      REPLAY_MODE: ${REPLAY_MODE:-true}
+      REPLAY_RESET_ON_START: ${REPLAY_RESET_ON_START:-true}
+      REPLAY_SESSION_KEY: ${REPLAY_SESSION_KEY:-9161}
+      REPLAY_LAPS_PER_TICK: ${REPLAY_LAPS_PER_TICK:-3}
+      JOLPICA_SEASON: ${JOLPICA_SEASON:-2023}
+      JOLPICA_ROUND: ${JOLPICA_ROUND:-15}
+      OPENF1_MIN_INTERVAL_S: ${OPENF1_MIN_INTERVAL_S:-2.1}
+      OFFLINE_FALLBACK: ${OFFLINE_FALLBACK:-true}
+      FORCE_OFFLINE: ${FORCE_OFFLINE:-false}
+    volumes:
+      - ./data:/data
+      - ./scripts:/scripts:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      pushgateway: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/scheduler.heartbeat -mmin -2 | grep -q ."]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  worker:
+    build: ./worker
+    image: pitwall/worker:1.0
+    restart: unless-stopped
+    stop_grace_period: 30s
+    deploy:
+      replicas: ${WORKER_REPLICAS:-4}     # single knob; or: docker compose up -d --scale worker=N
+    environment:
+      <<: *python-env
+      WORKER_ARTIFICIAL_DELAY_MS: ${WORKER_ARTIFICIAL_DELAY_MS:-0}
+      WORKER_MAX_RETRIES: ${WORKER_MAX_RETRIES:-3}
+      WORKER_RETRY_DELAY_S: ${WORKER_RETRY_DELAY_S:-1}
+      METRICS_PORT: "8000"
+    volumes:
+      - ./data/staging:/data/staging:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/metrics', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build: ./api
+    image: pitwall/api:1.0
+    restart: unless-stopped
+    environment:
+      <<: *python-env
+      REPLAY_SECONDS_PER_LAP: ${REPLAY_SECONDS_PER_LAP:-0}   # optional UI-only playback, 0 = off (the ingestor paces the replay)
+    ports:
+      - "8000:8000"      # REST + /docs + /ws
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  ui:
+    build: ./ui
+    image: pitwall/ui:1.0
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=3d"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - promdata:/prometheus
+    depends_on:
+      pushgateway: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    depends_on:
+      prometheus: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+  # docker compose --profile test run --rm tests
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: tests/Dockerfile
+    environment:
+      <<: *python-env
+      TEST_PG_ADMIN_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/postgres
+      TEST_AMQP_URL: amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/%2F
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  rabbitmqdata:
+  promdata:
+  grafanadata:
