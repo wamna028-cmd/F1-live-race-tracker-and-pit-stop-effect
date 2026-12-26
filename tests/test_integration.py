@@ -85,7 +85,7 @@ def test_processing_the_same_batch_twice_is_idempotent(db_dsn, tmp_path):
 def test_csv_batch_cleaning_in_db(db_dsn):
     from app import processor
     conn = _conn(db_dsn)
-    path = str(ROOT / "data" / "inbox" / "sample_laps.csv")
+    path = str(ROOT / "data" / "sample" / "sample_laps.csv")
     conn.execute("INSERT INTO batches (batch_id, source, kind, file_path) VALUES ('csv1','csv_inbox','laps','x')")
     res = processor.process_batch(conn, {"batch_id": "csv1", "kind": "laps", "file_path": path,
                                          "metadata": {"format": "csv"}})
