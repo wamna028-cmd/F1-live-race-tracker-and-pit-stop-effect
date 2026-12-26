@@ -1,0 +1,18 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: pip install pytest
+      - name: Unit tests (no services needed)
+        run: pytest tests -k "not poison and not idempotent and not integration" -q
+      - name: Syntax check of all Python code
+        run: python -m compileall -q worker ingestor api scripts
+      - name: Validate Grafana dashboard JSON
+        run: python -c "import json,sys; json.load(open('monitoring/grafana/dashboards/pitwall-health.json'))"
