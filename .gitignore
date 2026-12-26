@@ -1,0 +1,7 @@
+.env
+!.env.example
+data/staging/*
+!data/staging/.gitkeep
+data/inbox/processed/*
+!data/inbox/processed/.gitkeep
+__pycache__/
