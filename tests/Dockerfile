@@ -5,6 +5,6 @@ RUN pip install --no-cache-dir pytest==8.3.2 pika==1.3.2 "psycopg[binary]==3.2.1
 COPY worker ./worker
 COPY ingestor ./ingestor
 COPY db ./db
-COPY data/inbox/sample_laps.csv ./data/inbox/sample_laps.csv
+COPY data/sample/sample_laps.csv ./data/sample/sample_laps.csv
 COPY tests ./tests
 CMD ["pytest", "-v", "tests"]
