@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PitWall · Live race tracker</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>PitWall <span class="dot">·</span> Live race tracker</h1>
+    <div class="head-right">
+      <span id="lap" class="lap">Lap – / –</span>
+      <span id="sc" class="sc hidden"></span>
+      <span id="live" class="live off"><i></i><b>Reconnecting…</b></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card leaderboard">
+      <h2>Leaderboard <small id="session"></small></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>POS</th><th>DRIVER</th><th>GAP</th><th>LAST LAP</th><th>TYRE</th><th>PITS</th></tr></thead>
+          <tbody id="board"><tr><td colspan="6" class="muted">Waiting for data…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart">
+      <h2>Lap time (s), last 20 laps <small>dashed line = pit lap · click a driver to toggle</small></h2>
+      <div id="chips" class="chips"></div>
+      <div class="chart-box"><canvas id="lapchart"></canvas></div>
+    </section>
+
+    <section class="card pit">
+      <h2>Pit stop effect</h2>
+      <ul id="pits" class="plain"><li class="muted">No pit stops yet.</li></ul>
+    </section>
+
+    <section class="card alerts">
+      <h2>Alerts</h2>
+      <ul id="alerts" class="plain"><li class="muted">No alerts yet.</li></ul>
+    </section>
+    <section class="card strategy">
+      <h2>Pit strategy <small>does a stop pay off? (grouped by the tyre fitted)</small></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>NEW TYRE</th><th>STOPS</th><th>AVG POSITIONS</th><th>GAINED / LOST</th><th>AVG PIT LANE</th><th>LAP TIME AFTER − BEFORE</th></tr></thead>
+          <tbody id="strategy"><tr><td colspan="6" class="muted">No completed pit-stop effects yet.</td></tr></tbody>
+        </table>
+      </div>
+      <p id="strategy-note" class="muted"></p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
