@@ -51,12 +51,14 @@ At-least-once delivery + `INSERT … ON CONFLICT DO UPDATE` + deterministic reco
 writes `dead_letter_batches` (error, retry_count, failed_at), sets `batches.status='failed'` and publishes to `batches.dlx` -> `batches.dead`.
 If a worker dies (SIGKILL) the unacked message is redelivered by RabbitMQ.
 
-## Replay mode ("no race live")
-The default race is the 2026 Abu Dhabi GP (session 11436). Restart it from lap 1: Invoke-RestMethod -Method Post http://localhost:8000/api/replay/restart
+## Replay mode ("no race live") 
+The default race is the 2026 Abu Dhabi GP (session 11436). Restart it from lap 1:
+
+```powershell
+Invoke-RestMethod -Method Post http://localhost:8000/api/replay/restart
+```
+
 `REPLAY_MODE=false` follows the latest real OpenF1 session incrementally.
-
-Change the schedule with `INGEST_CRON` (cron syntax, UTC). Drop any lap CSV into `data/inbox/` and it is picked up on the next tick and moved to `data/inbox/processed/` (see `data/sample/sample_laps.csv`; times like `1:32.4` -> 92.4 s).
-
 ## Workers / scaling
 `WORKER_REPLICAS=4` in `.env` is the single knob (`deploy.replicas`). Live: `docker compose up -d --scale worker=8`. Prometheus finds every replica through Docker DNS (`dns_sd_configs`).
 `WORKER_ARTIFICIAL_DELAY_MS` slows each batch for demos.
@@ -130,7 +132,7 @@ average lap time of the 3 laps before / 3 laps after **excluding in- and out-lap
 * **Safety-car status is estimated**: median lap time of the latest lap > 1.3× the session baseline (no race-control feed is used).
 * **Offline fallback**: if OpenF1 is unreachable on the first tick and `OFFLINE_FALLBACK=true`, a deterministic synthetic 57-lap race (`ingestor/app/offline.py`, same JSON shape) is replayed instead and the choice is sticky. Real OpenF1 fields used: `lap_duration`, `duration_sector_1..3`, `date_start`, `is_pit_out_lap`, `st_speed`, `pit_duration`/`lane_duration`, stints.
 * OpenF1's free tier is rate limited; the client throttles to one call per `OPENF1_MIN_INTERVAL_S` (2.1 s), retries 429/5xx with backoff and honours `Retry-After`. A replay tick therefore takes ~45 s.
-* Jolpica season/round of the replayed race (`JOLPICA_SEASON/ROUND`, default 2023 / 15) must be set to match the session key. Verify with `https://api.openf1.org/v1/sessions?session_key=9161`.
+* Jolpica season/round of the replayed race (`JOLPICA_SEASON/ROUND`, set to 2026 / 23 in `.env.example`) must match the session key. Verify with `https://api.openf1.org/v1/sessions?session_key=11436`. Verify with `https://api.openf1.org/v1/sessions?session_key=9161`.
 * Alerts exist twice: Grafana-provisioned rules (`monitoring/grafana/provisioning/alerting/pitwall-alerts.yml`, shown in Grafana -> Alerting) and the same four as Prometheus rules (`monitoring/alert_rules.yml`, :9090/alerts): no workers up, queue depth > 100 for 2 min, dead letters increasing, stale ingestor.
 
 ## Who does what
