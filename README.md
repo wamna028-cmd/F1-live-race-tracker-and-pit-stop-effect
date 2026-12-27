@@ -52,11 +52,7 @@ writes `dead_letter_batches` (error, retry_count, failed_at), sets `batches.stat
 If a worker dies (SIGKILL) the unacked message is redelivered by RabbitMQ.
 
 ## Replay mode ("no race live")
-`REPLAY_MODE=true` (default): the ingestor takes `REPLAY_SESSION_KEY` (default 9161), and at each tick feeds the next
-`REPLAY_LAPS_PER_TICK` (3) laps of every driver plus the pit stops in that window. Progress lives in `kv_state['ingest_state']`, so each tick continues where the last stopped.
-Drivers, stints and Jolpica results are ingested on the first tick. The dashboard therefore grows lap by lap exactly like a live race (a full 57-lap race ≈ 19 ticks ≈ 95 min at the default 5-min schedule;
-set `INGEST_CRON=* * * * *` or `REPLAY_LAPS_PER_TICK=10` to speed it up). To restart the replay:
-`docker compose exec postgres psql -U pitwall -c "DELETE FROM kv_state WHERE key='ingest_state'"`.
+The default race is the 2026 Abu Dhabi GP (session 11436). Restart it from lap 1: Invoke-RestMethod -Method Post http://localhost:8000/api/replay/restart
 `REPLAY_MODE=false` follows the latest real OpenF1 session incrementally.
 
 Change the schedule with `INGEST_CRON` (cron syntax, UTC). Drop any lap CSV into `data/inbox/` and it is picked up on the next tick and moved to `data/inbox/processed/` (see `data/inbox/sample_laps.csv`; times like `1:32.4` -> 92.4 s).
@@ -80,7 +76,7 @@ docker compose run --rm --no-deps ingestor python /scripts/burst.py --count 50 -
 `ingestor/app/http.py` (client), `ingestor/app/sources.py` (OpenF1 + Jolpica endpoints), `ingestor/app/run.py` (what is fetched each tick).
 
 ## Backup CSV of the latest race (Abu Dhabi GP 2026, round 23, 58 laps)
-**Included:** `data/backup/abu_dhabi_gp_2026_reconstructed.csv` (copy in `data/inbox/`, ingested automatically). Official results are real (winner time, gaps, order, VER passing PIA on lap 57);
+**Included:** `data/backup/abu_dhabi_gp_2026_reconstructed.csv`( Both backup CSVs are in data/backup/ (not ingested by default). Copy one into data/inbox/ to try the CSV source.). Official results are real (winner time, gaps, order, VER passing PIA on lap 57);
 individual lap times are SIMULATED to reproduce them - see `data/backup/README.md`. Regenerate: `python scripts/make_abu_dhabi_backup.py`. View it: http://localhost:8080/?session_key=99023
 **Real lap data:** `python scripts/export_csv.py` downloads it from OpenF1 and writes `data/backup/abu_dhabi_2026.csv` (permanent copy) and `data/inbox/abu_dhabi_2026.csv`
 (the ingestor picks it up on its next tick). It prints the `.env` lines (REPLAY_SESSION_KEY, JOLPICA_SEASON=2026, JOLPICA_ROUND=23) to replay the same race live-style.
