@@ -6,5 +6,6 @@ COPY worker ./worker
 COPY ingestor ./ingestor
 COPY db ./db
 COPY data/sample/sample_laps.csv ./data/sample/sample_laps.csv
+COPY data/backup/abu_dhabi_gp_2026_reconstructed.csv ./data/backup/abu_dhabi_gp_2026_reconstructed.csv
 COPY tests ./tests
 CMD ["pytest", "-v", "tests"]
