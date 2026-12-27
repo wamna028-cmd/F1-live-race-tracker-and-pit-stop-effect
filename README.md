@@ -55,7 +55,7 @@ If a worker dies (SIGKILL) the unacked message is redelivered by RabbitMQ.
 The default race is the 2026 Abu Dhabi GP (session 11436). Restart it from lap 1: Invoke-RestMethod -Method Post http://localhost:8000/api/replay/restart
 `REPLAY_MODE=false` follows the latest real OpenF1 session incrementally.
 
-Change the schedule with `INGEST_CRON` (cron syntax, UTC). Drop any lap CSV into `data/inbox/` and it is picked up on the next tick and moved to `data/inbox/processed/` (see `data/inbox/sample_laps.csv`; times like `1:32.4` -> 92.4 s).
+Change the schedule with `INGEST_CRON` (cron syntax, UTC). Drop any lap CSV into `data/inbox/` and it is picked up on the next tick and moved to `data/inbox/processed/` (see `data/sample/sample_laps.csv`; times like `1:32.4` -> 92.4 s).
 
 ## Workers / scaling
 `WORKER_REPLICAS=4` in `.env` is the single knob (`deploy.replicas`). Live: `docker compose up -d --scale worker=8`. Prometheus finds every replica through Docker DNS (`dns_sd_configs`).
