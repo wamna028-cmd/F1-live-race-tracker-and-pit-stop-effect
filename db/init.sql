@@ -18,7 +18,6 @@ CREATE TABLE IF NOT EXISTS drivers (
     name_acronym  TEXT NOT NULL,
     team_name     TEXT
 );
-
 CREATE TABLE IF NOT EXISTS laps (
     session_key      INT NOT NULL,
     driver_number    INT NOT NULL,
